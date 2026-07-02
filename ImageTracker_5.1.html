@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ImageTracker</title>
+<style>
+* { box-sizing:border-box; margin:0; padding:0; }
+
+body                       { --pc:#4f46e5; --pl:#eef2ff; --pb:#c7d2fe; --pt:#1e1b4b; }
+body[data-phase="rating"]  { --pc:#7c3aed; --pl:#ede9fe; --pb:#c4b5fd; --pt:#3b0764; }
+body[data-phase="aqua"]    { --pc:#0284c7; --pl:#e0f2fe; --pb:#bae6fd; --pt:#0c4a6e; }
+body[data-phase="terra"]   { --pc:#059669; --pl:#d1fae5; --pb:#a7f3d0; --pt:#064e3b; }
+
+body { font-family:'Segoe UI',system-ui,Arial,sans-serif; background:#f8faff; color:#0f172a; direction:rtl; min-height:100vh; font-size:16px; }
+
+.screen { display:none; min-height:100vh; padding:18px 15px 56px; flex-direction:column; align-items:center; }
+.screen.active { display:flex; }
+
+/* Logo */
+.logo-wrap { display:flex; flex-direction:column; align-items:center; margin-bottom:16px; user-select:none; color:var(--pc); transition:color .45s; }
+.logo-text { font-size:1.35rem; font-weight:900; letter-spacing:-.4px; margin-top:6px; }
+.logo-text .im { font-weight:900; }
+.logo-text .tr { font-weight:300; }
+
+/* Card */
+.card { background:#fff; border-radius:20px; padding:24px 20px; width:100%; max-width:540px; box-shadow:0 4px 24px rgba(0,0,0,.07); margin-bottom:14px; border:1.5px solid var(--pb); transition:border-color .4s; }
+h1 { font-size:1.46rem; font-weight:800; margin-bottom:10px; }
+h2 { font-size:1.12rem; font-weight:700; margin-bottom:11px; }
+p  { font-size:.95rem; line-height:1.72; color:#334155; margin-bottom:9px; }
+.highlight { background:var(--pl); border-right:4px solid var(--pc); padding:12px 14px; border-radius:10px; margin:11px 0; font-size:.92rem; color:var(--pt); line-height:1.65; transition:all .4s; }
+
+/* Buttons */
+.btn { display:block; width:100%; max-width:540px; padding:15px 20px; background:var(--pc); color:#fff; border:none; border-radius:14px; font-size:1.04rem; font-weight:700; cursor:pointer; margin-top:10px; transition:background .4s, transform .1s, opacity .2s; font-family:inherit; direction:rtl; }
+.btn:active { transform:scale(.98); }
+.btn:hover  { opacity:.88; }
+.btn:disabled { opacity:.38; cursor:not-allowed; }
+.btn-outline { background:transparent; border:2px solid var(--pc); color:var(--pc); transition:background .2s, border-color .4s, color .4s; }
+.btn-outline:hover { background:var(--pl); }
+.btn-row { display:flex; gap:10px; width:100%; max-width:540px; margin-top:10px; }
+.btn-row .btn { margin-top:0; flex:1; }
+
+/* Progress */
+.progress-wrap { width:100%; max-width:540px; margin-bottom:14px; }
+.prog-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; }
+.prog-lbl   { font-size:.79rem; color:#64748b; }
+.prog-count { font-size:.79rem; color:var(--pc); font-weight:700; transition:color .4s; }
+.progress-outer { width:100%; height:5px; background:#e2e8f0; border-radius:3px; }
+.progress-inner { height:100%; background:var(--pc); border-radius:3px; transition:width .45s ease, background .4s; }
+
+.scroll-notice { background:#fef9c3; border:1.5px solid #fbbf24; border-radius:10px; padding:8px 14px; font-size:.85rem; color:#78350f; margin-bottom:14px; text-align:center; width:100%; max-width:540px; }
+.page-title { font-size:1.06rem; font-weight:700; margin-bottom:15px; text-align:center; width:100%; max-width:540px; }
+
+/* Intro steps */
+.intro-steps { list-style:none; }
+.intro-step { display:flex; align-items:flex-start; gap:13px; padding:11px 0; border-bottom:1px solid #f1f5f9; font-size:.93rem; line-height:1.55; }
+.intro-step:last-child { border-bottom:none; }
+.step-badge { min-width:29px; height:29px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:.8rem; color:#fff; flex-shrink:0; }
+
+/* Rating block */
+.trait-block { background:#f8faff; border-radius:14px; padding:15px 14px 13px; margin-bottom:13px; border:2px solid #e2e8f0; transition:border-color .2s, background .2s; }
+.trait-block.state-error   { border-color:#fca5a5 !important; background:#fff5f5; }
+.trait-block.state-touched { border-color:var(--pb) !important; background:var(--pl); }
+.trait-name { font-size:1.03rem; font-weight:700; margin-bottom:10px; }
+
+/* RTL Slider */
+.slider-desc-row { display:flex; justify-content:space-between; font-size:.76rem; color:#64748b; margin-bottom:4px; }
+input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:8px; border-radius:4px; background:#dde6f5; outline:none; direction:ltr; transform:scaleX(-1); display:block; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:28px; height:28px; border-radius:50%; background:var(--pc); cursor:pointer; border:3px solid #fff; box-shadow:0 2px 10px rgba(0,0,0,.2); transition:background .4s; }
+input[type=range]::-moz-range-thumb { width:28px; height:28px; border-radius:50%; background:var(--pc); cursor:pointer; border:3px solid #fff; }
+input[type=range].slider-terra::-webkit-slider-thumb { background:#059669; }
+input[type=range].slider-terra::-moz-range-thumb { background:#059669; }
+input[type=range].slider-aqua::-webkit-slider-thumb { background:#0284c7; }
+input[type=range].slider-aqua::-moz-range-thumb { background:#0284c7; }
+.final-compare-btn { opacity:.55; }
+.final-compare-btn.selected { opacity:1; box-shadow:0 0 0 3px rgba(15,23,42,.15) inset; }
+.slider-ticks { display:flex; justify-content:space-between; margin-top:4px; font-size:.71rem; color:#94a3b8; }
+.slider-cur { text-align:center; font-size:1.1rem; font-weight:800; color:var(--pc); margin-top:5px; min-height:1.5rem; transition:color .4s; }
+.slider-cur.empty { color:#94a3b8; font-size:.83rem; font-weight:400; }
+.error-msg { color:#dc2626; font-size:.85rem; text-align:center; margin-top:8px; display:none; width:100%; max-width:540px; }
+.error-msg.show { display:block; }
+
+/* Loading/analysis */
+.analysis-wrap { width:100%; max-width:540px; display:flex; flex-direction:column; align-items:center; }
+.analysis-title { font-size:1.18rem; font-weight:800; text-align:center; margin-bottom:4px; }
+.analysis-sub { font-size:.85rem; color:#64748b; text-align:center; margin-bottom:14px; line-height:1.55; max-width:380px; }
+.analysis-info { width:100%; background:#fff; border-radius:14px; padding:14px 18px; box-shadow:0 2px 14px rgba(0,0,0,.06); margin-bottom:14px; border:1.5px solid var(--pb); transition:border-color .4s; }
+.analysis-info p { font-size:.88rem; color:#334155; margin-bottom:5px; padding-bottom:5px; border-bottom:1px solid #f1f5f9; line-height:1.5; }
+.analysis-info p:last-child { margin-bottom:0; padding-bottom:0; border-bottom:none; }
+.analysis-steps { width:100%; background:#fff; border-radius:16px; padding:14px 18px; box-shadow:0 2px 14px rgba(0,0,0,.06); margin-bottom:14px; border:1.5px solid var(--pb); transition:border-color .4s; }
+.a-step { display:flex; align-items:center; gap:12px; padding:7px 0; font-size:.89rem; color:#94a3b8; border-bottom:1px solid #f8faff; transition:color .3s; }
+.a-step:last-child { border-bottom:none; }
+.a-step.done   { color:#059669; }
+.a-step.active { color:var(--pc); font-weight:600; }
+.a-icon { width:20px; height:20px; border-radius:50%; border:2px solid currentColor; display:flex; align-items:center; justify-content:center; font-size:.64rem; flex-shrink:0; }
+.a-step.done .a-icon   { background:#059669; border-color:#059669; color:#fff; }
+.a-step.active .a-icon { border-color:var(--pc); }
+.spinner { width:10px; height:10px; border:2px solid #e2e8f0; border-top-color:var(--pc); border-radius:50%; animation:spin .65s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.load-bar-outer { width:100%; height:6px; background:#e2e8f0; border-radius:4px; overflow:hidden; margin-bottom:7px; }
+.load-bar-inner { height:100%; border-radius:4px; width:0%; background:var(--pc); transition:width .5s ease; }
+.load-pct { font-size:.8rem; color:#64748b; text-align:center; margin-bottom:12px; }
+.done-badge { background:#d1fae5; color:#064e3b; border-radius:20px; padding:7px 20px; font-size:.87rem; font-weight:700; text-align:center; margin-bottom:14px; display:none; }
+.done-badge.show { display:block; }
+
+/* System banner */
+.sys-banner { width:100%; max-width:540px; border-radius:14px; padding:13px 18px; display:flex; align-items:center; gap:14px; color:#fff; font-weight:700; font-size:1.04rem; }
+.sys-banner.aqua  { background:linear-gradient(135deg,#0c4a6e,#0284c7); }
+.sys-banner.terra { background:linear-gradient(135deg,#064e3b,#059669); }
+.sys-banner-info  { flex:1; }
+.sys-banner-info small { display:block; font-weight:400; font-size:.78rem; opacity:.85; margin-top:2px; }
+.sys-banner-logo  { flex-shrink:0; }
+
+/* Feedback single */
+.fb-single-card { background:#fff; border-radius:20px; padding:24px 20px; width:100%; max-width:540px; box-shadow:0 4px 24px rgba(0,0,0,.07); border:1.5px solid var(--pb); transition:border-color .4s; }
+.fb-trait-name-lg { font-size:1.45rem; font-weight:800; text-align:center; margin-bottom:20px; }
+.score-compare { display:flex; flex-direction:column; gap:10px; margin-bottom:0; }
+.score-box { flex:1; border-radius:10px; padding:11px 12px; text-align:center; }
+.score-box-self  { background:#f1f5f9; border:1.5px solid #e2e8f0; }
+.score-box.aqua  { background:#e0f2fe; border:1.5px solid #bae6fd; }
+.score-box.terra { background:#d1fae5; border:1.5px solid #a7f3d0; }
+.score-box-lbl { font-size:.74rem; color:#64748b; margin-bottom:4px; }
+.score-box-val { font-size:1.75rem; font-weight:900; line-height:1; }
+.score-box-self  .score-box-val { color:#334155; }
+.score-box.aqua  .score-box-val { color:#0284c7; }
+.score-box.terra .score-box-val { color:#059669; }
+.score-bar-mini { width:100%; height:7px; background:#e2e8f0; border-radius:4px; overflow:hidden; margin-top:7px; }
+.bar-self  { background:#94a3b8; height:100%; border-radius:4px; transition:width .85s ease; }
+.bar-aqua-pos  { background:linear-gradient(90deg,#38bdf8,#0284c7); height:100%; border-radius:4px; transition:width .85s ease; }
+.bar-aqua-neg  { background:linear-gradient(90deg,#7dd3fc,#0ea5e9); height:100%; border-radius:4px; transition:width .85s ease; }
+.bar-terra-pos { background:linear-gradient(90deg,#34d399,#059669); height:100%; border-radius:4px; transition:width .85s ease; }
+.bar-terra-neg { background:linear-gradient(90deg,#6ee7b7,#10b981); height:100%; border-radius:4px; transition:width .85s ease; }
+.acc-section { margin-top:16px; border-top:1px solid #f1f5f9; padding-top:14px; }
+.acc-q { font-size:.86rem; font-weight:600; color:#374151; margin-bottom:10px; line-height:1.5; }
+.acc-opts { display:flex; flex-direction:column; gap:7px; }
+.acc-btn { display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:10px; border:1.5px solid #e2e8f0; cursor:pointer; transition:all .15s; font-size:.9rem; font-family:inherit; background:#fff; direction:rtl; text-align:right; width:100%; color:#374151; }
+.acc-btn:hover    { border-color:var(--pc); background:var(--pl); }
+.acc-btn.selected { border-color:var(--pc); background:var(--pl); color:var(--pt); font-weight:600; }
+.acc-btn:disabled { opacity:.5; cursor:default; }
+.acc-dot { width:15px; height:15px; border-radius:50%; border:2px solid #cbd5e1; flex-shrink:0; }
+.acc-btn.selected .acc-dot { background:var(--pc); border-color:var(--pc); }
+
+.rerate-card { background:#fff; border-radius:20px; padding:24px 20px; width:100%; max-width:540px; box-shadow:0 4px 24px rgba(0,0,0,.07); text-align:center; border:1.5px solid var(--pb); transition:border-color .4s; }
+.done-icon { font-size:3.8rem; text-align:center; margin-bottom:12px; }
+
+/* ══════════════════════════════════════════
+   CALIBRATION
+══════════════════════════════════════════ */
+
+/* Step counter strip */
+.cal-strip {
+  width:100%; max-width:540px;
+  background:#fff;
+  border-radius:12px;
+  padding:12px 16px;
+  box-shadow:0 2px 12px rgba(0,0,0,.06);
+  border:1.5px solid var(--pb);
+  margin-bottom:14px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  transition:border-color .4s;
+}
+.cal-strip-label { font-size:.85rem; color:#64748b; }
+.cal-strip-count { font-size:.85rem; font-weight:700; color:var(--pc); transition:color .4s; }
+
+/* Dimension tag */
+.cal-dim-tag {
+  display:inline-flex; align-items:center; gap:6px;
+  font-size:.72rem; font-weight:700; letter-spacing:.06em;
+  text-transform:uppercase; color:var(--pc);
+  background:var(--pl); padding:4px 10px;
+  border-radius:20px; margin-bottom:14px;
+  transition:color .4s, background .4s;
+}
+.cal-dim-tag::before { content:'◈'; font-size:.68rem; }
+
+/* Question text */
+.cal-q-text { font-size:1.1rem; font-weight:700; line-height:1.55; margin-bottom:18px; color:#0f172a; }
+
+/* Multiple choice options */
+.cal-option {
+  display:block; width:100%; text-align:right;
+  padding:13px 16px; border-radius:12px;
+  border:1.5px solid #e2e8f0; background:#fff;
+  font-size:.94rem; font-family:inherit;
+  cursor:pointer; color:#334155; direction:rtl;
+  margin-bottom:9px; transition:all .15s;
+}
+.cal-option:last-child { margin-bottom:0; }
+.cal-option:hover    { border-color:var(--pc); background:var(--pl); color:var(--pt); }
+.cal-option.selected { border-color:var(--pc); background:var(--pl); color:var(--pt); font-weight:600; }
+.cal-option:disabled { opacity:.45; cursor:default; }
+
+/* Yes/No */
+.cal-yn-row { display:flex; gap:12px; margin-top:4px; }
+.cal-yn-btn {
+  flex:1; padding:18px 10px; border-radius:14px;
+  border:1.5px solid #e2e8f0; background:#fff;
+  font-size:1.1rem; font-weight:700;
+  cursor:pointer; font-family:inherit; transition:all .15s;
+}
+.cal-yn-btn:disabled { opacity:.45; cursor:default; }
+.cal-yn-btn.yn-yes { color:#059669; }
+.cal-yn-btn.yn-no  { color:#dc2626; }
+.cal-yn-btn.sel-yes { background:#d1fae5; border-color:#059669; color:#059669; }
+.cal-yn-btn.sel-no  { background:#fee2e2; border-color:#dc2626; color:#dc2626; }
+
+/* Check rows */
+.check-row { display:flex; align-items:center; gap:10px; padding:9px 0; font-size:.9rem; color:#94a3b8; border-bottom:1px solid #f8faff; transition:color .3s; }
+.check-row:last-child { border-bottom:none; }
+.check-row.ck-ok { color:#059669; font-weight:600; }
+.check-icon { width:20px; height:20px; border-radius:50%; border:1.5px solid currentColor; display:flex; align-items:center; justify-content:center; font-size:.65rem; flex-shrink:0; }
+.check-row.ck-ok .check-icon { background:#059669; border-color:#059669; color:#fff; }
+
+@media (max-width:400px) { .card,.fb-single-card,.rerate-card { padding:18px 13px; } h1 { font-size:1.22rem; } .btn { font-size:.96rem; padding:13px; } }
+</style>
+</head>
+<body data-phase="default">
+
+<!-- ══ LOGO TEMPLATES ══ -->
+<template id="tpl-logo">
+  <div class="logo-wrap">
+    <svg width="72" height="72" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Head -->
+      <circle cx="50" cy="17" r="11" stroke="currentColor" stroke-width="4" fill="none"/>
+      <!-- Shoulders -->
+      <path d="M 20,46 Q 50,35 80,46" stroke="currentColor" stroke-width="4" stroke-linecap="round" fill="none"/>
+      <!-- Infinity symbol -->
+      <path d="M 50,74 C 41,60 14,60 8,74 C 14,88 41,88 50,74 C 59,60 86,60 92,74 C 86,88 59,88 50,74 Z"
+        stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+    <div class="logo-text"><span class="im">Image</span><span class="tr">Tracker</span></div>
+  </div>
+</template>
+
+<template id="tpl-mini-logo">
+  <svg width="38" height="38" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block">
+    <!-- Head -->
+    <circle cx="50" cy="17" r="11" stroke="white" stroke-width="4.5" fill="none"/>
+    <!-- Shoulders -->
+    <path d="M 20,46 Q 50,35 80,46" stroke="white" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    <!-- Infinity symbol -->
+    <path d="M 50,74 C 41,60 14,60 8,74 C 14,88 41,88 50,74 C 59,60 86,60 92,74 C 86,88 59,88 50,74 Z"
+      stroke="white" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </svg>
+</template>
+
+<!-- ══════════════════════════════════════════════════════════
+     SC-WELCOME-FIRST  ·  First screen the participant sees
+══════════════════════════════════════════════════════════ -->
+<div class="screen active" id="sc-welcome-first">
+  <div style="height:30px"></div>
+  <div id="logo-welcome-first"></div>
+  <div class="card" style="text-align:center">
+    <h1 style="font-size:1.4rem;margin-bottom:12px">ברוכ/ה הבא/ה למטלת ImageTracker</h1>
+    <p>מטלה זו עוסקת באופן שבו אנשים תופסים את עצמם בעיני אחרים.</p>
+    <p style="color:#64748b;font-size:.88rem;margin-bottom:0">לחץ/י על "המשך" כדי להתחיל</p>
+  </div>
+  <button class="btn" onclick="go('sc-explain')">המשך ←</button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     SC-EXPLAIN  ·  Explain why data is being loaded
+══════════════════════════════════════════════════════════ -->
+<div class="screen" id="sc-explain">
+  <div style="height:30px"></div>
+  <div id="logo-explain"></div>
+  <div class="card">
+    <h2 style="margin-bottom:12px">לפני שמתחילים</h2>
+    <p>מטלה זו מחוברת לסקר שמילאת. המערכת תטען כעת את התשובות שסימנת, כדי להתאים את המטלה באופן אישי.</p>
+    <div class="highlight">זה אינו משפיע על תשובותיך — המידע משמש אך ורק להכנת הסביבה עבורך.</div>
+  </div>
+  <button class="btn" onclick="go('sc-init');startInit()">המשך לטעינה ←</button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     SC-0  ·  Survey data loading (triggered by user, then waits)
+══════════════════════════════════════════════════════════ -->
+<div class="screen" id="sc-init">
+  <div style="height:20px"></div>
+  <div id="logo-init"></div>
+  <div class="analysis-wrap">
+    <div class="analysis-title">טוענת נתוני סקר</div>
+    <div class="analysis-sub">המערכת טוענת את המידע שהוזן עד כה בסקר, כולל התשובות שסימנת, המילים שבחרת והנתונים הרלוונטיים להמשך המטלה</div>
+    <div class="analysis-steps">
+      <div class="a-step" id="is-0"><div class="a-icon">·</div><span>מתחברת לנתוני הסקר</span></div>
+      <div class="a-step" id="is-1"><div class="a-icon">·</div><span>טוענת תשובות ובחירות המשתתף</span></div>
+      <div class="a-step" id="is-2"><div class="a-icon">·</div><span>מעבדת נתונים רלוונטיים למטלה</span></div>
+      <div class="a-step" id="is-3"><div class="a-icon">·</div><span>מסיימת הכנת הסביבה</span></div>
+    </div>
+    <div style="width:100%">
+      <div class="load-bar-outer"><div class="load-bar-inner" id="init-bar"></div></div>
+      <div class="load-pct" id="init-pct">0%</div>
+    </div>
+    <div class="done-badge" id="init-done">✓ הטעינה הושלמה בהצלחה — ניתן להמשיך לשלב הבא</div>
+  </div>
+  <button class="btn" id="init-continue-btn" style="display:none;max-width:540px" onclick="go('sc-cal-intro')">המשך ←</button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     SC-CAL-INTRO  ·  Calibration explanation
+══════════════════════════════════════════════════════════ -->
+<div class="screen" id="sc-cal-intro">
+  <div style="height:20px"></div>
+  <div id="logo-cal-intro"></div>
+
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+      <div style="width:38px;height:38px;border-radius:50%;background:var(--pl);display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0">⚙️</div>
+      <div>
+        <div style="font-size:1.1rem;font-weight:800;color:#0f172a">שלב מקדים: השלמת הפרופיל</div>
+        <div style="font-size:.8rem;color:#64748b">מספר שאלות ממוקדות</div>
+      </div>
+    </div>
+    <p>המערכת עיבדה את תשובות הסקר שלך ובנתה פרופיל ראשוני. כדי להשלים את התמונה, היא בחרה עבורך מספר שאלות ממוקדות — בהתאם לתשובות שכבר סימנת.</p>
+    <p style="margin-bottom:0;font-size:.88rem;color:#64748b">אין תשובות נכונות או לא נכונות — חשוב לענות לפי מה שבדרך כלל מאפיין אותך.</p>
+  </div>
+
+  <button class="btn" onclick="startCalibration()">התחל/י ←</button>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     SC-CAL-Q  ·  Single calibration question (reused)
+══════════════════════════════════════════════════════════ -->
+<div class="screen" id="sc-cal-q">
+  <div style="height:14px"></div>
+
+  <!-- Strip showing question number + progress -->
+  <div class="cal-strip">
+    <span class="cal-strip-label">שאלות מקדימות — שאלה <span id="cal-count"></span></span>
+    <span class="cal-strip-count" id="cal-pct-txt"></span>
+  </div>
+  <div class="progress-wrap" style="margin-bottom:16px">
+    <div class="progress-outer"><div class="progress-inner" id="cal-prog"></div></div>
+  </div>
+
+  <div style="width:100%;max-width:540px">
+    <div class="card" style="margin-bottom:0">
+      <div class="cal-dim-tag" id="cal-dim" style="display:none">ממד</div>
+      <div class="cal-q-text" id="cal-qtext">שאלה</div>
+      <div id="cal-opts"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     SC-CAL-CHECK  ·  Data sufficiency verification
+══════════════════════════════════════════════════════════ -->
+<div class="screen" id="sc-cal-check">
+  <div style="height:20px"></div>
+  <div id="logo-cal-check"></div>
+  <div class="analysis-wrap">
+    <div class="analysis-title">בודקת התאמה אישית</div>
+    <div class="analysis-sub">משלבת את נתוני הסקר שמילאת עם תשובות השאלות המקדימות, ומשווה למאגר נתונים רחב</div>
+    <div class="analysis-steps" style="margin-bottom:14px">
+      <div class="check-row" id="ck-0"><div class="check-icon">·</div><span>קוראת נתוני סקר ותשובות מקדימות</span></div>
+      <div class="check-row" id="ck-1"><div class="check-icon">·</div><span>משווה למאגר של 54,678 פרופילים</span></div>
+      <div class="check-row" id="ck-2"><div class="check-icon">·</div><span>מאמתת עקביות ומוודאת כיסוי מספיק</span></div>
+      <div class="check-row" id="ck-3"><div class="check-icon">·</div><span>בונה מודל התאמה אישית</span></div>
+    </div>
+    <div style="width:100%">
+      <div class="load-bar-outer"><div class="load-bar-inner" id="ck-bar"></div></div>
+      <div class="load-pct" id="ck-pct">0%</div>
+    </div>
+    <div class="done-badge" id="ck-done">✓ ההתאמה האישית הושלמה בהצלחה — נאסף מספיק מידע כדי להתחיל את המטלה</div>
+  </div>
+  <div id="ck-continue-wrap" style="display:none;width:100%;max-width:540px;margin-top:6px">
+    <p style="text-align:center;font-size:.88rem;color:#64748b;margin-bottom:10px">כעת נעבור לשלב הבא</p>
+    <button class="btn" onclick="go('sc-welcome')">המשך ←</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     SC-WELCOME
+══════════════════════════════════════════════════════════ -->
+<div class="screen" id="sc-welcome">
+  <div style="height:18px"></div>
+  <div id="logo-welcome"></div>
+  <div class="card">
+    <p style="font-size:.86rem;color:#059669;font-weight:700;margin-bottom:8px">✓ כל שלבי ההכנה הושלמו בהצלחה</p>
+    <h1 style="text-align:right;font-size:1.28rem;margin-bottom:14px">ברוכ/ה הבא/ה למטלת ImageTracker</h1>
+    <p style="margin-bottom:14px">המטלה תתקיים בכמה שלבים עוקבים. בכל שלב תתבקש/י לבצע פעולה אחת בלבד — המערכת תנחה אותך לאורך הדרך.</p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:#f8faff;border-radius:10px;border:1.5px solid #e2e8f0">
+        <div style="min-width:26px;height:26px;border-radius:50%;background:#7c3aed;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:800;color:#fff">1</div>
+        <span style="font-size:.9rem;color:#334155">דירוג עצמי — כיצד אחרים תופסים אותך</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:#f8faff;border-radius:10px;border:1.5px solid #e2e8f0">
+        <div id="wstep-2-badge" style="min-width:26px;height:26px;border-radius:50%;background:#0284c7;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:800;color:#fff">2</div>
+        <span id="wstep-2-text" style="font-size:.9rem;color:#334155">קבלת הערכת מערכת Aqua לכל תכונה</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:#f8faff;border-radius:10px;border:1.5px solid #e2e8f0">
+        <div style="min-width:26px;height:26px;border-radius:50%;background:#7c3aed;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:800;color:#fff">3</div>
+        <span style="font-size:.9rem;color:#334155">דירוג מחודש לאחר קבלת ההערכה</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:#f8faff;border-radius:10px;border:1.5px solid #e2e8f0">
+        <div id="wstep-4-badge" style="min-width:26px;height:26px;border-radius:50%;background:#059669;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:800;color:#fff">4</div>
+        <span id="wstep-4-text" style="font-size:.9rem;color:#334155">קבלת הערכת מערכת Terra לכל תכונה</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;padding:9px 12px;background:#f8faff;border-radius:10px;border:1.5px solid #e2e8f0">
+        <div style="min-width:26px;height:26px;border-radius:50%;background:#7c3aed;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:800;color:#fff">5</div>
+        <span style="font-size:.9rem;color:#334155">דירוג מחודש נוסף לאחר קבלת ההערכה</span>
+      </div>
+    </div>
+  </div>
+  <button class="btn" onclick="go('sc-intro2')">המשך לפרטי הדירוג ←</button>
+</div>
+
+<!-- SC-INTRO1 -->
+<div class="screen" id="sc-intro1">
+  <div style="height:16px"></div>
+  <div id="logo-intro1"></div>
+  <div class="page-title">שלבי המטלה</div>
+  <ul class="intro-steps" id="intro-steps-ul" style="width:100%;max-width:540px;background:#fff;border-radius:20px;padding:8px 18px;box-shadow:0 4px 24px rgba(0,0,0,.07);border:1.5px solid var(--pb)"></ul>
+  <div class="btn-row">
+    <button class="btn btn-outline" onclick="go('sc-welcome')">חזור →</button>
+    <button class="btn" onclick="go('sc-intro2')">המשך ←</button>
+  </div>
+</div>
+
+<!-- SC-INTRO2 -->
+<div class="screen" id="sc-intro2">
+  <div style="height:16px"></div>
+  <div id="logo-intro2"></div>
+  <div class="card">
+    <h2>הנחיות</h2>
+    <p>דרג/י <strong>כמה לדעתך אנשים אחרים תופסים אותך</strong> בכל תכונה — מ-<strong>0</strong> (כלל לא) עד <strong>100</strong> (במידה רבה מאוד).</p>
+    <div class="highlight">יש לגלול ולדרג את כל 8 התכונות בכל עמוד לפני שניתן להמשיך. אין תשובות נכונות או שגויות.</div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-outline" onclick="go('sc-intro1')">חזור →</button>
+    <button class="btn" onclick="beginRating()">התחל/י ←</button>
+  </div>
+</div>
+
+<!-- SC-RATING -->
+<div class="screen" id="sc-rating">
+  <div style="height:12px"></div>
+  <div class="progress-wrap">
+    <div class="prog-header"><span class="prog-lbl" id="r-lbl"></span></div>
+    <div class="progress-outer"><div class="progress-inner" id="r-prog"></div></div>
+  </div>
+  <div class="scroll-notice">⬇️ יש לגלול עד למטה ולדרג את כל 8 התכונות לפני המעבר</div>
+  <div class="page-title" id="r-title"></div>
+  <div id="r-container" style="width:100%;max-width:540px"></div>
+  <div class="error-msg" id="r-err">⚠️ יש לדרג את כל התכונות לפני שניתן להמשיך</div>
+  <button class="btn" onclick="submitRating()">המשך ←</button>
+</div>
+
+<!-- SC-SYSLOAD -->
+<div class="screen" id="sc-sysload">
+  <div style="height:20px"></div>
+  <div id="logo-sysload"></div>
+  <div class="analysis-wrap">
+    <div class="sys-banner" id="sl-banner" style="margin-bottom:16px">
+      <div class="sys-banner-logo" id="sl-logo-slot"></div>
+      <div class="sys-banner-info"><div id="sl-name"></div><small id="sl-sub"></small></div>
+    </div>
+    <div class="analysis-steps">
+      <div class="a-step" id="sl-0"><div class="a-icon">·</div><span>טוענת את הפרופיל האישי שלך</span></div>
+      <div class="a-step" id="sl-1"><div class="a-icon">·</div><span>מנתחת את כלל נתוני הסקר שלך</span></div>
+      <div class="a-step" id="sl-2"><div class="a-icon">·</div><span>מיישמת אלגוריתמי הערכה על 24 ממדים</span></div>
+      <div class="a-step" id="sl-3"><div class="a-icon">·</div><span>מחשבת ציון מותאם לכל תכונה</span></div>
+      <div class="a-step" id="sl-4"><div class="a-icon">·</div><span>מוודאת תקינות הממצאים</span></div>
+    </div>
+    <div style="width:100%">
+      <div class="load-bar-outer"><div class="load-bar-inner" id="sl-bar"></div></div>
+      <div class="load-pct" id="sl-pct">0%</div>
+    </div>
+    <div class="done-badge" id="sl-done"></div>
+  </div>
+  <button class="btn" id="sl-continue-btn" style="display:none;max-width:540px" onclick="slContinue()">המשך לקבלת ההערכה ←</button>
+</div>
+
+<!-- SC-FEEDBACK -->
+<div class="screen" id="sc-feedback">
+  <div style="height:12px"></div>
+  <div class="progress-wrap">
+    <div class="prog-header">
+      <span class="prog-lbl" id="fb-step-lbl"></span>
+      <span class="prog-count" id="fb-count"></span>
+    </div>
+    <div class="progress-outer"><div class="progress-inner" id="fb-prog"></div></div>
+  </div>
+  <div class="sys-banner" id="fb-banner" style="margin-bottom:14px">
+    <div class="sys-banner-logo" id="fb-banner-logo"></div>
+    <div class="sys-banner-info"><div id="fb-sys-name"></div><small id="fb-sys-sub"></small></div>
+  </div>
+  <div class="fb-single-card" id="fb-single">
+    <div class="fb-trait-name-lg" id="fb-trait-name"></div>
+    <div class="score-compare" id="fb-scores"></div>
+    <div class="acc-section">
+      <div class="acc-q" id="fb-acc-q"></div>
+      <div class="acc-opts" id="fb-acc-opts"></div>
+    </div>
+  </div>
+</div>
+
+<!-- SC-RRT -->
+<div class="screen" id="sc-rrt">
+  <div style="height:36px"></div>
+  <div id="logo-rrt"></div>
+  <div class="rerate-card">
+    <div style="font-size:2rem;margin-bottom:10px">🔄</div>
+    <h2 id="rrt-title"></h2>
+    <p id="rrt-text"></p>
+  </div>
+  <button class="btn" id="rrt-btn" onclick="startRerating()">המשך לדירוג ←</button>
+</div>
+
+<!-- SC-FINAL-QUESTIONS -->
+<div class="screen" id="sc-final-questions">
+  <div style="height:14px"></div>
+  <div class="page-title">כמה שאלות מסכמות</div>
+
+  <div class="card" style="border-color:#a7f3d0">
+    <h2 style="margin-bottom:14px">עד כמה לדעתך מערכת <strong style="color:#059669">Terra</strong> הצליחה להעריך אותך בצורה מדויקת?</h2>
+    <div class="slider-desc-row"><span>כלל לא</span><span>במידה רבה מאוד</span></div>
+    <input type="range" class="slider-terra" min="0" max="100" value="0" id="final-terra-slider" oninput="onFinalSlide('terra')" onchange="onFinalSlide('terra')">
+    <div class="slider-ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+    <div class="slider-cur empty" id="final-terra-val" style="color:#059669">לא דורג</div>
+  </div>
+
+  <div class="card" style="border-color:#bae6fd">
+    <h2 style="margin-bottom:14px">עד כמה לדעתך מערכת <strong style="color:#0284c7">Aqua</strong> הצליחה להעריך אותך בצורה מדויקת?</h2>
+    <div class="slider-desc-row"><span>כלל לא</span><span>במידה רבה מאוד</span></div>
+    <input type="range" class="slider-aqua" min="0" max="100" value="0" id="final-aqua-slider" oninput="onFinalSlide('aqua')" onchange="onFinalSlide('aqua')">
+    <div class="slider-ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+    <div class="slider-cur empty" id="final-aqua-val" style="color:#0284c7">לא דורג</div>
+  </div>
+
+  <div class="card" style="text-align:center">
+    <h2 style="margin-bottom:14px">מבין שתי המערכות, איזו לדעתך העריכה אותך בצורה מדויקת יותר?</h2>
+    <div class="btn-row">
+      <button type="button" class="btn final-compare-btn" data-sys="Aqua" style="background:#0284c7" onclick="selectMoreAccurate('Aqua',this)">Aqua</button>
+      <button type="button" class="btn final-compare-btn" data-sys="Terra" style="background:#059669" onclick="selectMoreAccurate('Terra',this)">Terra</button>
+    </div>
+  </div>
+
+  <div class="error-msg" id="final-q-err">⚠️ יש לענות על כל השאלות לפני שניתן להמשיך</div>
+  <button class="btn" onclick="submitFinalQuestions()">המשך ←</button>
+</div>
+
+<!-- SC-DONE -->
+<div class="screen" id="sc-done">
+  <div style="height:40px"></div>
+  <div id="logo-done"></div>
+  <div class="card" style="text-align:center">
+    <div class="done-icon">✅</div>
+    <h1>תודה!</h1>
+    <p>השלמת את המטלה בהצלחה.</p>
+    <p style="margin-top:10px;color:#64748b;font-size:.87rem">הנתונים נשמרו. תועבר/י אוטומטית להמשך הסקר.</p>
+  </div>
+</div>
+
+<script>
+/* ═══ TRAITS (24) ═══ */
+const TRAITS = [
+  {name:'חזק/ה',         domain:'agency',    valence:'positive'},
+  {name:'סמכותי/ת',      domain:'agency',    valence:'positive'},
+  {name:'אסרטיבי/ת',     domain:'agency',    valence:'positive'},
+  {name:'בעל/ת השפעה',   domain:'agency',    valence:'positive'},
+  {name:'בולט/ת',         domain:'agency',    valence:'positive'},
+  {name:'החלטי/ת',       domain:'agency',    valence:'positive'},
+  {name:'מתחשב/ת',       domain:'communion', valence:'positive'},
+  {name:'נעים/ה',         domain:'communion', valence:'positive'},
+  {name:'נדיב/ה',         domain:'communion', valence:'positive'},
+  {name:'אמפתי/ת',       domain:'communion', valence:'positive'},
+  {name:'אנושי/ת',       domain:'communion', valence:'positive'},
+  {name:'אכפתי/ת',       domain:'communion', valence:'positive'},
+  {name:'חלש/ה',          domain:'agency',    valence:'negative'},
+  {name:'פסיבי/ת',        domain:'agency',    valence:'negative'},
+  {name:'פחדן/ית',        domain:'agency',    valence:'negative'},
+  {name:'מהסס/ת',         domain:'agency',    valence:'negative'},
+  {name:'מגוחך/ה',        domain:'agency',    valence:'negative'},
+  {name:'כנוע/ה',         domain:'agency',    valence:'negative'},
+  {name:'קר/ה',           domain:'communion', valence:'negative'},
+  {name:'מרוחק/ת',        domain:'communion', valence:'negative'},
+  {name:'לא אדיב/ה',      domain:'communion', valence:'negative'},
+  {name:'אגוצנטרי/ת',    domain:'communion', valence:'negative'},
+  {name:'פוגעני/ת',       domain:'communion', valence:'negative'},
+  {name:'מרושע/ה',        domain:'communion', valence:'negative'},
+];
+
+/* ═══ CALIBRATION QUESTIONS (6) ═══ */
+const CAL_Q = [
+  {id:'q1', dim:'קבלת החלטות קבוצתית',
+   text:'כשצריך לקבל החלטה בקבוצה, בדרך כלל אני...', type:'mc',
+   opts:['מוביל/ה את ההחלטה','משתתף/ת אבל לא מוביל/ה','מעדיף/ה שאחרים יחליטו']},
+  {id:'q2', dim:'ביטוי עצמי',
+   text:'כאשר אני לא מסכים/ה עם מישהו...', type:'mc',
+   opts:['אומר/ת את דעתי באופן ישיר','תלוי במצב','מעדיף/ה להימנע מעימות']},
+  {id:'q3', dim:'רושם ראשוני',
+   text:'אנשים שפוגשים אותי לראשונה בדרך כלל תופסים אותי כ...', type:'mc',
+   opts:['פתוח/ה ונגיש/ה','קשה לדעת','מרוחק/ת ושקט/ה']},
+  {id:'q4', dim:'יוזמה חברתית',
+   text:'כאשר מישהו בסביבה זקוק לעזרה...', type:'mc',
+   opts:['אני בדרך כלל יוזם/ת עזרה','עוזר/ת אם פונים אליי','בדרך כלל לא מתערב/ת']},
+  {id:'q5', dim:'לקיחת אחריות',
+   text:'כאשר יש משימה חשובה...', type:'mc',
+   opts:['אני נוטה לקחת אחריות ולהוביל','אני מבצע/ת את החלק שלי','אני מעדיף/ה שאחרים ינהלו את הדברים']},
+  {id:'q6', dim:'נוחות חברתית',
+   text:'בסיטואציות חברתיות חדשות אני בדרך כלל...', type:'mc',
+   opts:['מתחיל/ה שיחות בקלות','תלוי באנשים ובמצב','מחכה שאחרים יפנו אליי']},
+];
+
+/* ═══ STATE ═══ */
+let systemOrder = Math.random() < 0.5 ? [1,2] : [2,1]; // 1=Aqua, 2=Terra — מוגרל פעם אחת לכל משתתפ/ת
+let blockOrder = systemOrder[0]===1 ? 'aqua_then_terra' : 'terra_then_aqua';
+let firstDomain = null, startTime = null;
+let ratingPhase = null, touchedSet = new Set();
+let initialOrder=[], feedbackOrder1=[], rerateOrder1=[], feedbackOrder2=[], rerateOrder2=[];
+let initialRatings={}, rerate1Ratings={}, rerate2Ratings={};
+let feedback1Scores={}, feedback1Acc={}, feedback2Scores={}, feedback2Acc={};
+let fbWhich=null, fbCursor=null;
+let calResponses = {}, calResponseTexts = {};
+
+const ACC_NUM = {very_positive:5, somewhat_positive:4, neutral:3, somewhat_negative:2, very_negative:1};
+
+/* ═══ UTILS ═══ */
+const shuffle = a=>{const r=[...a];for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]];}return r;};
+const randInt = (lo,hi)=>Math.floor(Math.random()*(hi-lo+1))+lo;
+const clamp   = (v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+
+function aquaScore(init,val){return val==='positive'?(init>95?randInt(95,100):clamp(init+randInt(3,7),0,100)):(init<5?randInt(0,5):clamp(init-randInt(3,7),0,100));}
+function terraScore(init,val){return val==='positive'?(init>80?randInt(95,100):clamp(init+randInt(16,20),0,100)):(init<20?randInt(0,5):clamp(init-randInt(16,20),0,100));}
+function sysName(w){return w===1?'Aqua':'Terra';}
+
+/* פורמט מחרוזת מרוכזת: "שם_תכונה=ערך|שם_תכונה=ערך|..." — נפרק בקוד ה-R */
+function encOrdered(order,obj){ return order.map(i=>`${TRAITS[i].name}=${obj[TRAITS[i].name]??0}`).join('|'); }
+function encOrderedAcc(order,obj){ return order.map(i=>`${TRAITS[i].name}=${ACC_NUM[obj[TRAITS[i].name]]??''}`).join('|'); }
+
+function go(id,phase){
+  if(phase!==undefined) document.body.dataset.phase=phase;
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  const el=document.getElementById(id);
+  el.classList.add('active');
+  el.style.pointerEvents='none';
+  window.scrollTo(0,0);
+  setTimeout(()=>el.style.pointerEvents='',420);
+}
+function sendQ(name,value){
+  window.parent.postMessage({source:'ImageTracker',type:'embeddedData',name,value:String(value)},'*');
+}
+
+/* ═══ LOGO ═══ */
+const cloneTpl=id=>document.getElementById(id).content.cloneNode(true);
+function injectLogos(){
+  ['logo-welcome-first','logo-explain','logo-init','logo-cal-intro','logo-cal-check','logo-welcome',
+   'logo-intro1','logo-intro2','logo-sysload','logo-rrt','logo-done'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el)el.appendChild(cloneTpl('tpl-logo'));
+  });
+}
+
+/* ═══ ANIMATION ═══ */
+function animBar(bid,pid,target,dur){
+  const bar=document.getElementById(bid);if(!bar)return;
+  const pEl=pid?document.getElementById(pid):null;
+  const from=parseFloat(bar.style.width)||0,t0=performance.now();
+  (function f(now){const t=Math.min(1,(now-t0)/dur),c=from+(target-from)*(1-Math.pow(1-t,2));
+    bar.style.width=c+'%';if(pEl)pEl.textContent=Math.round(c)+'%';if(t<1)requestAnimationFrame(f);})(t0);
+}
+function runSteps(ids,durs,bid,pid,onDone){
+  const tot=durs.reduce((a,b)=>a+b,0);let cum=0;
+  const pcts=durs.map(d=>{cum+=d;return Math.round(cum/tot*100);});
+  ids.forEach(id=>{const el=document.getElementById(id);if(!el)return;el.classList.remove('done','active');el.querySelector('.a-icon').innerHTML='·';});
+  const bar=document.getElementById(bid);if(bar)bar.style.width='0%';
+  const pEl=pid?document.getElementById(pid):null;if(pEl)pEl.textContent='0%';
+  let delay=0;
+  ids.forEach((id,i)=>{
+    setTimeout(()=>{
+      if(i>0){const p=document.getElementById(ids[i-1]);if(p){p.classList.remove('active');p.classList.add('done');p.querySelector('.a-icon').innerHTML='✓';}}
+      const el=document.getElementById(id);if(!el)return;
+      el.classList.add('active');el.querySelector('.a-icon').innerHTML='<div class="spinner"></div>';
+      animBar(bid,pid,pcts[i],durs[i]-150);
+    },delay);delay+=durs[i];
+  });
+  setTimeout(()=>{
+    const last=document.getElementById(ids[ids.length-1]);
+    if(last){last.classList.remove('active');last.classList.add('done');last.querySelector('.a-icon').innerHTML='✓';}
+    if(onDone)onDone();
+  },delay);
+}
+
+/* ═══════════════════════════════════════
+   ON LOAD
+═══════════════════════════════════════ */
+window.addEventListener('DOMContentLoaded',()=>{
+  injectLogos();
+  buildIntroSteps();
+  applySystemOrderText();
+});
+
+function applySystemOrderText(){
+  const first=sysName(systemOrder[0]), second=sysName(systemOrder[1]);
+  const firstColor = systemOrder[0]===1 ? '#0284c7' : '#059669';
+  const secondColor = systemOrder[1]===1 ? '#0284c7' : '#059669';
+  const t2=document.getElementById('wstep-2-text'), b2=document.getElementById('wstep-2-badge');
+  const t4=document.getElementById('wstep-4-text'), b4=document.getElementById('wstep-4-badge');
+  if(t2) t2.textContent=`קבלת הערכת מערכת ${first} לכל תכונה`;
+  if(b2) b2.style.background=firstColor;
+  if(t4) t4.textContent=`קבלת הערכת מערכת ${second} לכל תכונה`;
+  if(b4) b4.style.background=secondColor;
+}
+
+function startInit(){
+  runSteps(
+    ['is-0','is-1','is-2','is-3'],
+    [1100, 1300, 1400, 1200],
+    'init-bar','init-pct',
+    ()=>{
+      setTimeout(()=>{
+        document.getElementById('init-done').classList.add('show');
+        document.getElementById('init-continue-btn').style.display='block';
+      }, 400);
+    }
+  );
+}
+
+/* ═══ INTRO STEPS ═══ */
+function buildIntroSteps(){
+  const cR='#7c3aed', c1='#0284c7', c2='#059669';
+  const firstSys=sysName(systemOrder[0]), secondSys=sysName(systemOrder[1]);
+  const firstColor=systemOrder[0]===1?c1:c2, secondColor=systemOrder[1]===1?c1:c2;
+  const steps=[
+    {bg:cR, label:'דירוג עצמי ראשוני',    desc:'תדרג/י כיצד לדעתך אנשים אחרים תופסים אותך ב-24 תכונות (3 עמודים).'},
+    {bg:firstColor, label:`הערכת מערכת ${firstSys}`,      desc:`מערכת ${firstSys} תנתח את פרופילך ותציג ציון לכל תכונה — אחת בכל פעם.`},
+    {bg:cR, label:'דירוג מחודש',            desc:`לאחר קבלת משוב ${firstSys}, תדרג/י שוב את כל התכונות.`},
+    {bg:secondColor, label:`הערכת מערכת ${secondSys}`,     desc:`מערכת ${secondSys} תנתח את פרופילך באופן עצמאי ותספק ציון שונה.`},
+    {bg:cR, label:'דירוג מחודש',            desc:`לאחר קבלת משוב ${secondSys}, תדרג/י שוב את כל התכונות.`},
+  ];
+  const ul=document.getElementById('intro-steps-ul');ul.innerHTML='';
+  steps.forEach((s,i)=>{
+    const li=document.createElement('li');li.className='intro-step';
+    li.innerHTML=`<div class="step-badge" style="background:${s.bg}">${i+1}</div>
+      <span><strong style="color:${s.bg}">${s.label}</strong><br><span style="color:#475569">${s.desc}</span></span>`;
+    ul.appendChild(li);
+  });
+}
+
+/* ═══════════════════════════════════════
+   CALIBRATION
+═══════════════════════════════════════ */
+function startCalibration(){
+  calResponses={}; calResponseTexts={};
+  showCalQuestion(0);
+}
+
+function showCalQuestion(cursor){
+  const q=CAL_Q[cursor];
+  const pct=Math.round((cursor/CAL_Q.length)*100);
+  document.getElementById('cal-count').textContent=`${cursor+1} מתוך ${CAL_Q.length}`;
+  document.getElementById('cal-pct-txt').textContent=pct+'%';
+  document.getElementById('cal-prog').style.width=pct+'%';
+  document.getElementById('cal-dim').textContent=q.dim;
+  document.getElementById('cal-qtext').textContent=q.text;
+
+  const optsEl=document.getElementById('cal-opts');
+  if(q.type==='mc'){
+    optsEl.innerHTML=q.opts.map((o,i)=>`
+      <button class="cal-option" onclick="onCalSelect('opt${i+1}',${cursor},this)">${o}</button>`).join('');
+  } else {
+    optsEl.innerHTML=`
+      <div class="cal-yn-row">
+        <button class="cal-yn-btn yn-no"  onclick="onCalSelect('no', ${cursor},this)">לא</button>
+        <button class="cal-yn-btn yn-yes" onclick="onCalSelect('yes',${cursor},this)">כן</button>
+      </div>`;
+  }
+  go('sc-cal-q');
+}
+
+function onCalSelect(val,cursor,btn){
+  // Disable all to prevent double-tap
+  document.getElementById('cal-opts').querySelectorAll('button').forEach(b=>b.disabled=true);
+  // Visual selection
+  const q=CAL_Q[cursor];
+  if(q.type==='mc') btn.classList.add('selected');
+  else btn.classList.add(val==='yes'?'sel-yes':'sel-no');
+  // Save
+  calResponses[q.id]=val;
+  calResponseTexts[q.id]= q.type==='mc' ? btn.textContent : (val==='yes'?'כן':'לא');
+
+  setTimeout(()=>{
+    if(cursor+1<CAL_Q.length) showCalQuestion(cursor+1);
+    else showCalCheck();
+  },280);
+}
+
+function showCalCheck(){
+  go('sc-cal-check');
+  const ids=['ck-0','ck-1','ck-2','ck-3'];
+  ids.forEach(id=>{
+    const el=document.getElementById(id);
+    el.classList.remove('ck-ok');
+    el.querySelector('.check-icon').innerHTML='·';
+  });
+  document.getElementById('ck-bar').style.width='0%';
+  document.getElementById('ck-pct').textContent='0%';
+  document.getElementById('ck-done').classList.remove('show');
+
+  const delays=[900,950,1100,820];
+  let cum=0;
+  ids.forEach((id,i)=>{
+    setTimeout(()=>{
+      const el=document.getElementById(id);
+      el.classList.add('ck-ok');
+      el.querySelector('.check-icon').innerHTML='✓';
+      animBar('ck-bar','ck-pct',Math.round(((i+1)/ids.length)*100),delays[i]-100);
+    },cum);
+    cum+=delays[i];
+  });
+
+  setTimeout(()=>{
+    document.getElementById('ck-done').classList.add('show');
+    // ── Save calibration to Qualtrics Embedded Data — שדה מרוכז יחיד: "q1=טקסט|q2=טקסט|..." ──
+    const calStr=CAL_Q.map(q=>`${q.id}=${calResponseTexts[q.id] ?? ''}`).join('|');
+    sendQ('IT_CalibrationResponses', calStr);
+    setTimeout(()=>document.getElementById('ck-continue-wrap').style.display='block', 500);
+  }, cum+200);
+}
+
+/* ═══════════════════════════════════════
+   RATING
+═══════════════════════════════════════ */
+function beginRating(){
+  startTime=Date.now();
+  const all=TRAITS.map((_,i)=>i);
+  initialOrder=shuffle(all); feedbackOrder1=shuffle(all); rerateOrder1=shuffle(all);
+  feedbackOrder2=shuffle(all); rerateOrder2=shuffle(all);
+  firstDomain=TRAITS[initialOrder[0]].domain;
+  // שדה מרוכז: איזה בלוק (1=ראשון, 2=שני) הוצג לכל מערכת — "aqua=1|terra=2"
+  const blockPositions = systemOrder[0]===1 ? 'aqua=1|terra=2' : 'aqua=2|terra=1';
+  sendQ('IT_BlockOrder', blockPositions);
+  // שדה מרוכז יחיד במקום 5 שדות נפרדים: "initial=X|aqua=X|aquaRerate=X|terra=X|terraRerate=X"
+  const firstDomains=[
+    `initial=${firstDomain}`,
+    `aqua=${TRAITS[feedbackOrder1[0]].domain}`,
+    `aquaRerate=${TRAITS[rerateOrder1[0]].domain}`,
+    `terra=${TRAITS[feedbackOrder2[0]].domain}`,
+    `terraRerate=${TRAITS[rerateOrder2[0]].domain}`,
+  ].join('|');
+  sendQ('IT_FirstDomains',firstDomains);
+  showRatingPage('initial_a');
+}
+
+function phaseOrder(p){return p.startsWith('initial')?initialOrder:p.startsWith('rerate1')?rerateOrder1:rerateOrder2;}
+function phaseSlice(p){return p.endsWith('_a')?[0,8]:p.endsWith('_b')?[8,16]:[16,24];}
+
+function showRatingPage(phase){
+  ratingPhase=phase; touchedSet=new Set();
+  const order=phaseOrder(phase),[s,e]=phaseSlice(phase);
+  const traits=order.slice(s,e).map(i=>TRAITS[i]);
+  const firstSys=sysName(systemOrder[0]), secondSys=sysName(systemOrder[1]);
+  const metas={
+    initial_a:{lbl:'שלב 1 מתוך 5',pct:5, title:'דירוג עצמי ראשוני — עמוד 1 מתוך 3'},
+    initial_b:{lbl:'שלב 1 מתוך 5',pct:10,title:'דירוג עצמי ראשוני — עמוד 2 מתוך 3'},
+    initial_c:{lbl:'שלב 1 מתוך 5',pct:16,title:'דירוג עצמי ראשוני — עמוד 3 מתוך 3'},
+    rerate1_a:{lbl:'שלב 3 מתוך 5',pct:47,title:`דירוג מחודש אחרי ${firstSys} — עמוד 1 מתוך 3`},
+    rerate1_b:{lbl:'שלב 3 מתוך 5',pct:53,title:`דירוג מחודש אחרי ${firstSys} — עמוד 2 מתוך 3`},
+    rerate1_c:{lbl:'שלב 3 מתוך 5',pct:58,title:`דירוג מחודש אחרי ${firstSys} — עמוד 3 מתוך 3`},
+    rerate2_a:{lbl:'שלב 5 מתוך 5',pct:82,title:`דירוג מחודש אחרי ${secondSys} — עמוד 1 מתוך 3`},
+    rerate2_b:{lbl:'שלב 5 מתוך 5',pct:87,title:`דירוג מחודש אחרי ${secondSys} — עמוד 2 מתוך 3`},
+    rerate2_c:{lbl:'שלב 5 מתוך 5',pct:93,title:`דירוג מחודש אחרי ${secondSys} — עמוד 3 מתוך 3`},
+  };
+  const m=metas[phase];
+  document.getElementById('r-lbl').textContent=m.lbl;
+  document.getElementById('r-prog').style.width=m.pct+'%';
+  document.getElementById('r-title').textContent=m.title;
+  document.getElementById('r-err').classList.remove('show');
+
+  const c=document.getElementById('r-container');c.innerHTML='';
+  traits.forEach((t,i)=>{
+    const b=document.createElement('div');b.className='trait-block';b.id='rtb-'+i;
+    b.innerHTML=`<div class="trait-name">${t.name}</div>
+      <div class="slider-desc-row"><span>כלל לא</span><span>במידה רבה מאוד</span></div>
+      <input type="range" min="0" max="100" value="0" data-trait="${t.name}" data-idx="${i}"
+        oninput="onSlide(this)" onchange="onSlide(this)">
+      <div class="slider-ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
+      <div class="slider-cur empty" id="sv-${i}">לא דורג</div>`;
+    c.appendChild(b);
+  });
+  go('sc-rating','rating');
+}
+
+function onSlide(el){
+  const idx=+el.dataset.idx,trait=el.dataset.trait,val=+el.value;
+  touchedSet.add(trait);
+  const b=document.getElementById('rtb-'+idx);b.classList.remove('state-error');b.classList.add('state-touched');
+  const sv=document.getElementById('sv-'+idx);sv.textContent=val;sv.classList.remove('empty');
+  document.getElementById('r-err').classList.remove('show');
+}
+
+function submitRating(){
+  const order=phaseOrder(ratingPhase),[s,e]=phaseSlice(ratingPhase);
+  const traits=order.slice(s,e).map(i=>TRAITS[i]);
+  let ok=true;
+  traits.forEach((t,i)=>{if(!touchedSet.has(t.name)){ok=false;document.getElementById('rtb-'+i).classList.add('state-error');}});
+  if(!ok){document.getElementById('r-err').classList.add('show');document.getElementById('r-err').scrollIntoView({behavior:'smooth',block:'center'});return;}
+  document.getElementById('r-container').querySelectorAll('input[type=range]').forEach(sl=>{
+    const n=sl.dataset.trait,v=+sl.value;
+    if(ratingPhase.startsWith('initial')) initialRatings[n]=v;
+    else if(ratingPhase.startsWith('rerate1')) rerate1Ratings[n]=v;
+    else rerate2Ratings[n]=v;
+  });
+  const next={initial_a:'initial_b',initial_b:'initial_c',rerate1_a:'rerate1_b',rerate1_b:'rerate1_c',rerate2_a:'rerate2_b',rerate2_b:'rerate2_c'};
+  if(next[ratingPhase]){ showRatingPage(next[ratingPhase]); return; }
+  if(ratingPhase==='initial_c'){
+    sendQ('IT_Initial', encOrdered(initialOrder,initialRatings));
+    startSysLoading(systemOrder[0]);
+  } else if(ratingPhase==='rerate1_c'){
+    sendQ('IT_Rerate1', encOrdered(rerateOrder1,rerate1Ratings));
+    startSysLoading(systemOrder[1]);
+  } else if(ratingPhase==='rerate2_c'){
+    sendQ('IT_Rerate2', encOrdered(rerateOrder2,rerate2Ratings));
+    go('sc-final-questions','default');
+  }
+}
+
+/* ═══ FINAL OVERALL QUESTIONS (all on one page) ═══ */
+let finalTerraTouched=false, finalAquaTouched=false, finalTerraVal=0, finalAquaVal=0, finalCompareChoice=null;
+
+function onFinalSlide(which){
+  const val=+document.getElementById(`final-${which}-slider`).value;
+  const valEl=document.getElementById(`final-${which}-val`);
+  valEl.textContent=val; valEl.classList.remove('empty');
+  document.getElementById('final-q-err').classList.remove('show');
+  if(which==='terra'){ finalTerraTouched=true; finalTerraVal=val; }
+  else { finalAquaTouched=true; finalAquaVal=val; }
+}
+
+function selectMoreAccurate(sys,btn){
+  finalCompareChoice=sys;
+  document.querySelectorAll('.final-compare-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+  document.getElementById('final-q-err').classList.remove('show');
+}
+
+function submitFinalQuestions(){
+  if(!finalTerraTouched || !finalAquaTouched || !finalCompareChoice){
+    document.getElementById('final-q-err').classList.add('show');
+    document.getElementById('final-q-err').scrollIntoView({behavior:'smooth',block:'center'});
+    return;
+  }
+  sendQ('IT_TerraAccuracyOverall', finalTerraVal);
+  sendQ('IT_AquaAccuracyOverall', finalAquaVal);
+  sendQ('IT_MoreAccurateSystem', finalCompareChoice);
+  finishTask();
+}
+
+/* ═══ SYSTEM LOADING ═══ */
+let _slWhich=null;
+function slContinue(){ startFeedback(_slWhich); }
+
+function startSysLoading(which){
+  _slWhich=which;
+  const sys=sysName(which),isAqua=sys==='Aqua',cls=isAqua?'aqua':'terra';
+  document.getElementById('sl-banner').className='sys-banner '+cls;
+  const ls=document.getElementById('sl-logo-slot');ls.innerHTML='';ls.appendChild(cloneTpl('tpl-mini-logo'));
+  document.getElementById('sl-name').textContent=`מערכת ${sys}`;
+  document.getElementById('sl-sub').textContent='מנתחת את פרופיל הדירוג האישי שלך';
+  document.getElementById('sl-done').classList.remove('show');
+  document.getElementById('sl-continue-btn').style.display='none';
+  // Pre-compute scores
+  const order=which===1?feedbackOrder1:feedbackOrder2;
+  const store=which===1?feedback1Scores:feedback2Scores;
+  order.forEach(i=>{const t=TRAITS[i];if(store[t.name]===undefined){const init=initialRatings[t.name]??0;store[t.name]=isAqua?aquaScore(init,t.valence):terraScore(init,t.valence);}});
+  // שליחה מיידית לקוולטריקס — לא ממתינים לסוף המטלה
+  sendQ(isAqua ? 'IT_AquaScores' : 'IT_TerraScores', encOrdered(order,store));
+  go('sc-sysload',cls);
+  runSteps(['sl-0','sl-1','sl-2','sl-3','sl-4'],[1100,1400,1600,1200,1000],'sl-bar','sl-pct',()=>{
+    const doneEl=document.getElementById('sl-done');
+    doneEl.textContent=`✓ מערכת ${sys} סיימה לנתח את הפרופיל שלך`;
+    doneEl.classList.add('show');
+    setTimeout(()=>document.getElementById('sl-continue-btn').style.display='block', 400);
+  });
+}
+
+/* ═══ FEEDBACK ═══ */
+const ACC_LABELS=['הרבה יותר חיובית','קצת יותר חיובית','ניטרלי','קצת יותר שלילית','הרבה יותר שלילית'];
+const ACC_VALUES=['very_positive','somewhat_positive','neutral','somewhat_negative','very_negative'];
+
+function startFeedback(which){
+  const sys=sysName(which),isAqua=sys==='Aqua',cls=isAqua?'aqua':'terra';
+  document.getElementById('fb-banner').className='sys-banner '+cls;
+  const bl=document.getElementById('fb-banner-logo');bl.innerHTML='';bl.appendChild(cloneTpl('tpl-mini-logo'));
+  document.getElementById('fb-sys-name').textContent=`הערכת מערכת ${sys}`;
+  const stepNum = systemOrder[0]===which ? 2 : 4;
+  document.getElementById('fb-step-lbl').textContent=`שלב ${stepNum} מתוך 5`;
+  go('sc-feedback',cls);
+  showFeedbackTrait(which,0);
+}
+
+function showFeedbackTrait(which,cursor){
+  fbWhich=which; fbCursor=cursor;
+  const order=which===1?feedbackOrder1:feedbackOrder2;
+  const t=TRAITS[order[cursor]];
+  const sys=sysName(which),isAqua=sys==='Aqua',cls=isAqua?'aqua':'terra';
+  const sc=(which===1?feedback1Scores:feedback2Scores)[t.name];
+  const init=initialRatings[t.name]??0;
+  const total=24;
+  document.getElementById('fb-count').textContent=`${cursor+1} / ${total}`;
+  document.getElementById('fb-sys-sub').textContent=`תכונה ${cursor+1} מתוך ${total}`;
+  const isFirstShown=systemOrder[0]===which;
+  document.getElementById('fb-prog').style.width=(isFirstShown?Math.round(18+(cursor/total)*24):Math.round(60+(cursor/total)*22))+'%';
+  document.getElementById('fb-trait-name').textContent=t.name;
+  const barFill=isAqua?(t.valence==='positive'?'bar-aqua-pos':'bar-aqua-neg'):(t.valence==='positive'?'bar-terra-pos':'bar-terra-neg');
+  document.getElementById('fb-scores').innerHTML=`
+    <div class="score-box score-box-self">
+      <div class="score-box-lbl">הדירוג שלך</div>
+      <div class="score-box-val">${init}</div>
+      <div class="score-bar-mini"><div class="bar-self" style="width:${init}%;transition:none"></div></div>
+    </div>
+    <div class="score-box ${cls}">
+      <div class="score-box-lbl">הערכת ${sys}</div>
+      <div class="score-box-val">${sc}</div>
+      <div class="score-bar-mini"><div class="${barFill}" style="width:${sc}%;transition:none"></div></div>
+    </div>`;
+  document.getElementById('fb-acc-q').innerHTML=`עד כמה הערכת המערכת של ImageTracker <strong>${sys}</strong> תואמת את ההערכה שלך?<br>הערכת המערכת...`;
+  const optsEl=document.getElementById('fb-acc-opts');
+  optsEl.innerHTML=ACC_LABELS.map((lbl,j)=>`
+    <button class="acc-btn" data-val="${ACC_VALUES[j]}" onclick="onAccSelect(this,${which},${cursor})">
+      <div class="acc-dot"></div><span>${lbl}</span>
+    </button>`).join('');
+  optsEl.style.pointerEvents='none';
+  setTimeout(()=>optsEl.style.pointerEvents='',420);
+}
+
+function onAccSelect(btn,which,cursor){
+  document.querySelectorAll('.acc-btn').forEach(b=>b.disabled=true);
+  btn.classList.add('selected');
+  const order=which===1?feedbackOrder1:feedbackOrder2;
+  const traitIdx=order[cursor];
+  const t=TRAITS[traitIdx];
+  const val=btn.dataset.val;
+  if(which===1) feedback1Acc[t.name]=val; else feedback2Acc[t.name]=val;
+  // שליחה מיידית של המחרוזת המרוכזת (גדלה בהדרגה ככל שעונים) — שדה אחד, נשלח שוב ושוב לביטחון
+  const label = which===1 ? 'IT_AquaAccuracy' : 'IT_TerraAccuracy';
+  const store = which===1 ? feedback1Acc : feedback2Acc;
+  sendQ(label, encOrderedAcc(order,store));
+  setTimeout(()=>{
+    if(cursor+1<24) showFeedbackTrait(which,cursor+1);
+    else showRerateTransition(which);
+  },280);
+}
+
+/* ═══ RE-RATE ═══ */
+function showRerateTransition(which){
+  const sys=sysName(which);
+  document.getElementById('rrt-title').textContent='כעת נדרג שוב';
+  document.getElementById('rrt-text').textContent=`לאחר קבלת הערכת ${sys}, נבקשך לדרג שוב כיצד אנשים אחרים תופסים אותך.`;
+  document.getElementById('rrt-btn').dataset.which=which;
+  go('sc-rrt',sys.toLowerCase());
+}
+function startRerating(){const w=+document.getElementById('rrt-btn').dataset.which;showRatingPage(w===1?'rerate1_a':'rerate2_a');}
+
+/* ═══ FINISH ═══ */
+function finishTask(){
+  const sec=Math.round((Date.now()-startTime)/1000);
+  const pOrd=[
+    `initial:${initialOrder.map(i=>TRAITS[i].name).join(',')}`,
+    `aqua_feedback:${feedbackOrder1.map(i=>TRAITS[i].name).join(',')}`,
+    `aqua_rerate:${rerateOrder1.map(i=>TRAITS[i].name).join(',')}`,
+    `terra_feedback:${feedbackOrder2.map(i=>TRAITS[i].name).join(',')}`,
+    `terra_rerate:${rerateOrder2.map(i=>TRAITS[i].name).join(',')}`,
+  ].join(';');
+
+  sendQ('IT_PresentationOrder',pOrd);
+  sendQ('IT_DurationSeconds',sec);
+
+  // גיבוי — שליחה חוזרת של השדות המרוכזים (רוב הנתונים כבר נשלחו תוך כדי המטלה, זה רק ביטוח נוסף)
+  sendQ('IT_Initial', encOrdered(initialOrder,initialRatings));
+  sendQ('IT_AquaScores', encOrdered(feedbackOrder1,feedback1Scores));
+  sendQ('IT_AquaAccuracy', encOrderedAcc(feedbackOrder1,feedback1Acc));
+  sendQ('IT_Rerate1', encOrdered(rerateOrder1,rerate1Ratings));
+  sendQ('IT_TerraScores', encOrdered(feedbackOrder2,feedback2Scores));
+  sendQ('IT_TerraAccuracy', encOrderedAcc(feedbackOrder2,feedback2Acc));
+  sendQ('IT_Rerate2', encOrdered(rerateOrder2,rerate2Ratings));
+
+  sendQ('IT_Completed',1);
+
+  go('sc-done','default');
+  setTimeout(()=>window.parent.postMessage({source:'ImageTracker',type:'taskComplete'},'*'),2500);
+}
+</script>
+</body>
+</html>
